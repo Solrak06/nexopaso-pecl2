@@ -1,0 +1,24 @@
+# Secretos
+.env
+firmware/include/secrets.h
+
+# Node
+backend/node_modules/
+backend/build/
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+
+# PlatformIO
+firmware/.pio/
+firmware/.vscode/
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini

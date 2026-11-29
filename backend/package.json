@@ -1,0 +1,26 @@
+{
+  "name": "nexopaso-backend",
+  "version": "1.0.0",
+  "description": "Servidor de NexoPaso (PECL2 Computación Ubicua, UAH): API para el torno ESP32 y aplicación web de monitorización",
+  "private": true,
+  "type": "module",
+  "main": "build/src/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --disable-warning=ExperimentalWarning build/src/server.js",
+    "dev": "npm run build && npm start",
+    "test": "npm run build && node --disable-warning=ExperimentalWarning --test --test-concurrency=1 build/test/api.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "chart.js": "4.4.9",
+    "express": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.3",
+    "@types/node": "22.15.30",
+    "typescript": "5.9.3"
+  }
+}

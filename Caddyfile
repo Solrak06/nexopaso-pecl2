@@ -1,0 +1,10 @@
+# HTTPS para la web y el ESP32 con una CA local (red del aula, sin dominio público).
+# El certificado raíz queda en el volumen caddy-data: /data/caddy/pki/authorities/local/root.crt
+{
+	auto_https disable_redirects
+}
+
+{$SERVER_HOST}:8443, localhost:8443 {
+	tls internal
+	reverse_proxy nexopaso:8080
+}

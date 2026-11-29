@@ -1,0 +1,34 @@
+# Servidores de NexoPaso. Arrancar con:   docker compose up -d --build
+# Con HTTPS (opcional):                   docker compose --profile https up -d --build
+# Ver logs:                               docker compose logs -f nexopaso
+# Parar:                                  docker compose down        (los datos se conservan en el volumen)
+
+services:
+  nexopaso:
+    build: ./backend
+    container_name: nexopaso
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8080:8080"         # el ESP32 y el navegador entran por aquí (http://IP-del-PC:8080)
+    volumes:
+      - nexopaso-data:/data # SQLite persistente: histórico de sensores, accesos y órdenes
+
+  # Proxy HTTPS con certificado de una CA local de Caddy. Solo se arranca con --profile https.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - nexopaso
+    environment:
+      - SERVER_HOST=${SERVER_HOST:-localhost}
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data    # aquí guarda Caddy su CA (root.crt) para meterla en el ESP32
+
+volumes:
+  nexopaso-data:
+  caddy-data:

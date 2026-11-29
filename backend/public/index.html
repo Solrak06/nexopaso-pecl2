@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NexoPaso · Panel del torno</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 22V10h3l8 8v-8h3v12h-3l-8-8v8z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="login hidden">
+  <form id="login-form" class="login-card">
+    <div class="brand big"><span class="logo">N</span><div><strong>NexoPaso</strong><small>Panel del torno · PECL2</small></div></div>
+    <label>Usuario <input name="username" autocomplete="username" required></label>
+    <label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Entrar</button>
+    <p id="login-error" class="error"></p>
+  </form>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="brand"><span class="logo">N</span><div><strong>NexoPaso</strong><small id="project-sub">Computación Ubicua · PECL2 · UAH</small></div></div>
+    <div class="top-status">
+      <span id="online-pill" class="pill">…</span>
+      <span id="mode-pill" class="pill">modo …</span>
+      <span class="who"><span id="who"></span> · <a href="#" id="logout">salir</a></span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="panel">Panel</button>
+    <button class="tab" data-tab="control">Control</button>
+    <button class="tab" data-tab="accesos">Accesos</button>
+    <button class="tab" data-tab="tarjetas">Tarjetas</button>
+    <button class="tab" data-tab="proyecto">Proyecto</button>
+  </nav>
+
+  <main>
+    <!-- ============ PANEL ============ -->
+    <section id="tab-panel" class="tabpage">
+      <div class="hero" id="hero">
+        <div>
+          <div class="hero-label">Estado del torno</div>
+          <div class="hero-state" id="hero-state">—</div>
+          <div class="hero-text" id="hero-text">Esperando datos del ESP32…</div>
+        </div>
+        <div class="hero-meta">
+          <div><span>Estación</span><strong id="station">—</strong></div>
+          <div><span>Último dato</span><strong id="last-seen">—</strong></div>
+          <div><span>Wi-Fi</span><strong id="rssi">—</strong></div>
+          <div><span>Eventos en cola</span><strong id="queue">—</strong></div>
+        </div>
+      </div>
+
+      <h2>Sensores</h2>
+      <div class="grid4">
+        <div class="tile"><span class="t-label">Distancia (HC-SR04)</span><span class="t-value"><b id="v-dist">—</b> cm</span><span class="t-foot" id="v-dist-foot">—</span></div>
+        <div class="tile"><span class="t-label">Luz ambiente (BH1750)</span><span class="t-value"><b id="v-lux">—</b> lux</span><span class="t-foot" id="v-lux-foot">—</span></div>
+        <div class="tile"><span class="t-label">Barrera IR de paso</span><span class="t-value"><b id="v-beam">—</b></span><span class="t-foot">detecta si alguien cruza</span></div>
+        <div class="tile"><span class="t-label">Lector RFID (RC522)</span><span class="t-value"><b id="v-rfid">—</b></span><span class="t-foot" id="v-rfid-foot">estado del lector</span></div>
+      </div>
+
+      <h2>Actuadores</h2>
+      <div class="grid5">
+        <div class="tile act"><span class="t-label">Barrera (servo SG90)</span><span class="t-value"><b id="a-gate">—</b></span><span class="t-foot" id="a-gate-foot">—</span></div>
+        <div class="tile act"><span class="t-label">LED verde</span><span class="lamp" id="a-green"></span></div>
+        <div class="tile act"><span class="t-label">LED rojo</span><span class="lamp" id="a-red"></span></div>
+        <div class="tile act"><span class="t-label">LED guía</span><span class="lamp" id="a-guide"></span><span class="t-foot" id="a-bright">brillo —</span></div>
+        <div class="tile act"><span class="t-label">Zumbador</span><span class="lamp" id="a-buzz"></span></div>
+      </div>
+
+      <h2>Hoy</h2>
+      <div class="grid4">
+        <div class="tile count ok"><span class="t-value"><b id="c-in">0</b></span><span class="t-label">entradas</span></div>
+        <div class="tile count bad"><span class="t-value"><b id="c-rej">0</b></span><span class="t-label">rechazos</span></div>
+        <div class="tile count"><span class="t-value"><b id="c-can">0</b></span><span class="t-label">validó y no pasó</span></div>
+        <div class="tile count warn"><span class="t-value"><b id="c-inc">0</b></span><span class="t-label">incidencias</span></div>
+      </div>
+
+      <div class="chart-head">
+        <h2>Distancia y luz</h2>
+        <div class="seg" id="range">
+          <button data-min="5" class="on">5 min</button><button data-min="15">15 min</button><button data-min="60">1 h</button><button data-min="360">6 h</button>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chart-sensors"></canvas></div>
+
+      <h2>Accesos por hora (últimas 12 h)</h2>
+      <div class="chart-box short"><canvas id="chart-hourly"></canvas></div>
+    </section>
+
+    <!-- ============ CONTROL ============ -->
+    <section id="tab-control" class="tabpage hidden">
+      <p class="viewer-note hidden">Tu usuario es de solo consulta: puedes ver el control pero no mandar órdenes.</p>
+
+      <h2>Modo de funcionamiento</h2>
+      <div class="modes" id="modes">
+        <button data-mode="auto"><b>Automático</b><small>Funcionamiento normal: valida tarjetas y deja pasar.</small></button>
+        <button data-mode="bloqueado"><b>Bloqueado</b><small>No deja pasar a nadie. Luz roja fija.</small></button>
+        <button data-mode="mantenimiento"><b>Mantenimiento</b><small>No valida. Permite abrir y cerrar a mano.</small></button>
+        <button data-mode="emergencia"><b>Emergencia</b><small>Barrera abierta para evacuar.</small></button>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <h3>Barrera a mano</h3>
+          <p class="muted">Solo en modo mantenimiento. El ESP32 lo vuelve a comprobar antes de mover el servo, y no cierra si el haz está cortado.</p>
+          <div class="row"><button class="btn" data-cmd="open_gate">Abrir barrera</button><button class="btn" data-cmd="close_gate">Cerrar barrera</button></div>
+        </div>
+        <div class="card">
+          <h3>Pruebas de actuadores</h3>
+          <p class="muted">Para comprobar en la maqueta que la orden llega.</p>
+          <div class="row">
+            <button class="btn" data-cmd="beep" data-pattern="ok">Pitido OK</button>
+            <button class="btn" data-cmd="beep" data-pattern="error">Pitido error</button>
+            <button class="btn" data-cmd="identify">Parpadear LEDs</button>
+          </div>
+        </div>
+      </div>
+
+      <h2>Umbrales y tiempos</h2>
+      <form id="cfg-form" class="card cfg">
+        <label>Aproximación (cm)<input type="number" name="approach_cm" min="5" max="200"><small>Por debajo: alguien se acerca, se enciende la guía.</small></label>
+        <label>Salida (cm)<input type="number" name="approach_exit_cm" min="6" max="250"><small>Por encima: ya se ha ido (histéresis).</small></label>
+        <label>Ventana de paso (s)<input type="number" name="pass_window_s" min="2" max="20" step="0.5"><small>Tiempo para cruzar tras abrir.</small></label>
+        <label>Luz baja (lux)<input type="number" name="lux_low" min="0" max="5000"><small>Por debajo: brillo mínimo.</small></label>
+        <label>Luz alta (lux)<input type="number" name="lux_high" min="1" max="20000"><small>Por encima: brillo máximo.</small></label>
+        <label>Brillo mínimo (%)<input type="number" name="brightness_min" min="0" max="100"></label>
+        <label>Brillo máximo (%)<input type="number" name="brightness_max" min="1" max="100"></label>
+        <label>Haz bloqueado (s)<input type="number" name="beam_stuck_s" min="2" max="60"><small>Más tiempo cortado = incidencia.</small></label>
+        <label class="check"><input type="checkbox" name="buzzer_enabled"> Zumbador activado</label>
+        <div class="cfg-actions"><button class="btn primary" type="submit">Guardar y enviar al torno</button><span id="cfg-msg" class="muted"></span></div>
+      </form>
+
+      <h2>Órdenes enviadas</h2>
+      <div class="table-wrap"><table class="table" id="cmd-table">
+        <thead><tr><th>#</th><th>Orden</th><th>Quién</th><th>Creada</th><th>Estado</th><th>Respuesta del ESP32</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <!-- ============ ACCESOS ============ -->
+    <section id="tab-accesos" class="tabpage hidden">
+      <div class="chart-head">
+        <h2>Actividad del torno</h2>
+        <div class="seg" id="act-filter"><button data-f="all" class="on">Todo</button><button data-f="ok">Entradas</button><button data-f="bad">Rechazos</button><button data-f="inc">Incidencias</button></div>
+      </div>
+      <div class="table-wrap"><table class="table" id="act-table">
+        <thead><tr><th>Hora</th><th>Qué</th><th>Tarjeta</th><th>Viajero</th><th>Detalle</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <!-- ============ TARJETAS ============ -->
+    <section id="tab-tarjetas" class="tabpage hidden">
+      <div id="unknown-box" class="card hidden">
+        <h3>Tarjetas leídas que no están dadas de alta</h3>
+        <p class="muted">Acerca una tarjeta nueva al lector y aparecerá aquí para registrarla.</p>
+        <table class="table" id="unknown-table"><tbody></tbody></table>
+      </div>
+
+      <h2>Tarjetas de prueba</h2>
+      <div class="table-wrap"><table class="table" id="cards-table">
+        <thead><tr><th>UID</th><th>Viajero</th><th>Estado</th><th>Abono</th><th>Última entrada</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+
+      <form id="card-form" class="card inline admin-only">
+        <h3>Dar de alta a mano</h3>
+        <input name="uid" placeholder="UID, p. ej. DE:AD:BE:EF" required>
+        <input name="alias" placeholder="Alias del viajero" required>
+        <input name="pass_days" type="number" min="0" max="365" value="30" title="Días de abono (0 = sin abono)">
+        <button class="btn primary">Añadir</button>
+        <span id="card-msg" class="muted"></span>
+      </form>
+    </section>
+
+    <!-- ============ PROYECTO ============ -->
+    <section id="tab-proyecto" class="tabpage hidden">
+      <div class="card about">
+        <h2 id="p-name">NexoPaso</h2>
+        <p id="p-sub" class="muted"></p>
+        <p id="p-course"></p>
+        <h3>Equipo</h3>
+        <ul id="p-team"></ul>
+        <h3>Cómo funciona</h3>
+        <p>El ESP32 del torno lee la tarjeta (RC522), la distancia (HC-SR04), la luz (BH1750) y la barrera infrarroja de paso.
+          Pregunta al servidor si la tarjeta vale y, si vale, abre la barrera con el servo. La entrada solo se apunta cuando la barrera IR detecta que la persona ha cruzado.
+          Esta web recibe todo en directo y puede mandar órdenes al torno: cambiar de modo, abrir a mano, cambiar umbrales o probar los actuadores.</p>
+        <p class="muted">Sensores → ESP32 → procesamiento → HTTP/JSON → servidor → web → usuario, y al revés para las órdenes: usuario → web → servidor → ESP32 → actuador.</p>
+        <h3>Torno</h3>
+        <p id="p-device" class="mono"></p>
+        <h3>Estación cercana (Bluetooth)</h3>
+        <p class="muted">El ESP32 anuncia la estación por BLE con el nombre «NXP:…». Desde un móvil o portátil con Chrome/Edge se puede detectar.
+          Es solo informativo: nunca abre la barrera ni apunta un paso.</p>
+        <div class="row"><button class="btn" id="ble-btn">Buscar estación</button><span id="ble-msg" class="muted"></span></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/vendor/chart.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Finales de línea normalizados (los del grupo trabajamos en Windows)
+* text=auto
+*.sh text eol=lf
+*.png binary
+*.jpg binary
