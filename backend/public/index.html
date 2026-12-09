@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NexoPaso · Panel del torno</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 22V10h3l8 8v-8h3v12h-3l-8-8v8z' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231b3a6b'/%3E%3Cpath d='M9 22V10h3l8 8v-8h3v12h-3l-8-8v8z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -56,6 +56,9 @@
         </div>
       </div>
 
+      <h2>Módulos detectados</h2>
+      <ul class="modulos" id="modulos"></ul>
+
       <h2>Sensores</h2>
       <div class="grid4">
         <div class="tile"><span class="t-label">Distancia (HC-SR04)</span><span class="t-value"><b id="v-dist">—</b> cm</span><span class="t-foot" id="v-dist-foot">—</span></div>
@@ -69,7 +72,7 @@
         <div class="tile act"><span class="t-label">Barrera (servo SG90)</span><span class="t-value"><b id="a-gate">—</b></span><span class="t-foot" id="a-gate-foot">—</span></div>
         <div class="tile act"><span class="t-label">LED verde</span><span class="lamp" id="a-green"></span></div>
         <div class="tile act"><span class="t-label">LED rojo</span><span class="lamp" id="a-red"></span></div>
-        <div class="tile act"><span class="t-label">LED guía</span><span class="lamp" id="a-guide"></span><span class="t-foot" id="a-bright">brillo —</span></div>
+        <div class="tile act"><span class="t-label">LED guía (azul)</span><span class="lamp" id="a-guide"></span><span class="t-foot" id="a-bright">brillo —</span></div>
         <div class="tile act"><span class="t-label">Zumbador</span><span class="lamp" id="a-buzz"></span></div>
       </div>
 
@@ -181,23 +184,36 @@
 
     <!-- ============ PROYECTO ============ -->
     <section id="tab-proyecto" class="tabpage hidden">
-      <div class="card about">
-        <h2 id="p-name">NexoPaso</h2>
-        <p id="p-sub" class="muted"></p>
-        <p id="p-course"></p>
-        <h3>Equipo</h3>
-        <ul id="p-team"></ul>
-        <h3>Cómo funciona</h3>
-        <p>El ESP32 del torno lee la tarjeta (RC522), la distancia (HC-SR04), la luz (BH1750) y la barrera infrarroja de paso.
-          Pregunta al servidor si la tarjeta vale y, si vale, abre la barrera con el servo. La entrada solo se apunta cuando la barrera IR detecta que la persona ha cruzado.
-          Esta web recibe todo en directo y puede mandar órdenes al torno: cambiar de modo, abrir a mano, cambiar umbrales o probar los actuadores.</p>
-        <p class="muted">Sensores → ESP32 → procesamiento → HTTP/JSON → servidor → web → usuario, y al revés para las órdenes: usuario → web → servidor → ESP32 → actuador.</p>
-        <h3>Torno</h3>
-        <p id="p-device" class="mono"></p>
-        <h3>Estación cercana (Bluetooth)</h3>
-        <p class="muted">El ESP32 anuncia la estación por BLE con el nombre «NXP:…». Desde un móvil o portátil con Chrome/Edge se puede detectar.
-          Es solo informativo: nunca abre la barrera ni apunta un paso.</p>
-        <div class="row"><button class="btn" id="ble-btn">Buscar estación</button><span id="ble-msg" class="muted"></span></div>
+      <div class="about">
+        <div class="about-head">
+          <h2 id="p-name">NexoPaso</h2>
+          <p id="p-course"></p>
+          <p id="p-sub" class="hidden"></p>
+        </div>
+
+        <ol class="linea" aria-label="Recorrido de los datos">
+          <li><b>Sensores</b><small>RC522 · HC-SR04 · BH1750 · IR</small></li>
+          <li><b>ESP32</b><small>decide y actúa</small></li>
+          <li><b>Servidor</b><small>Docker · SQLite</small></li>
+          <li><b>Web</b><small>esta página</small></li>
+        </ol>
+
+        <div class="about-grid">
+          <div>
+            <h3>Cómo funciona</h3>
+            <p>El ESP32 lee la tarjeta y pregunta al servidor si vale. Si vale, abre la barrera con el servo, y la entrada se apunta cuando el sensor IR ve que la persona ha cruzado.</p>
+            <p>Desde aquí se ve todo en directo y se pueden mandar órdenes al torno: cambiar de modo, abrir a mano, cambiar umbrales o probar los actuadores.</p>
+            <h3>Estación cercana (Bluetooth)</h3>
+            <p class="muted">El ESP32 se anuncia por BLE como «NXP:…». Desde Chrome o Edge se puede detectar; solo informa, nunca abre la barrera.</p>
+            <div class="row"><button class="btn" id="ble-btn">Buscar estación</button><span id="ble-msg" class="muted"></span></div>
+          </div>
+          <aside class="about-side">
+            <h3>Equipo</h3>
+            <ul id="p-team"></ul>
+            <h3>Torno</h3>
+            <p id="p-device" class="mono"></p>
+          </aside>
+        </div>
       </div>
     </section>
   </main>

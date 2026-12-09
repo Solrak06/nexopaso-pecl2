@@ -144,7 +144,7 @@ function renderStatus(s) {
   const on = s.device.online;
   const op = $("#online-pill");
   op.className = `pill ${on ? "ok" : "bad"}`;
-  op.textContent = on ? "torno en línea" : "torno desconectado";
+  op.textContent = on ? "ESP32 conectado" : "ESP32 desconectado";
   renderConfig();
   $("#station").textContent = s.device.station_id;
   $("#last-seen").textContent = hace(s.device.last_seen);
@@ -157,19 +157,19 @@ function renderStatus(s) {
   $("#p-sub").textContent = s.project.subtitle;
   $("#p-course").textContent = s.project.course;
   $("#p-team").innerHTML = s.project.team.map((n) => `<li>${esc(n)}</li>`).join("");
-  $("#p-device").textContent = `${s.device.id} · ${s.device.station_id} · firmware ${s.device.fw_version ?? "?"} · config v${s.config_version}`;
-  if (s.last_telemetry) renderTelemetry(s.last_telemetry, on);
-  else renderHero(null, false);
+  $("#p-device").textContent = s.device.fw_version ? `${s.device.id} · ${s.device.station_id} · firmware ${s.device.fw_version} · config v${s.config_version}` : `${s.device.id} · ${s.device.station_id} · todavía no se ha conectado`;
+  if (on && s.last_telemetry) renderTelemetry(s.last_telemetry, true);
+  else renderOffline();
 }
 
 function renderHero(state, online) {
   const hero = $("#hero");
   if (!online) {
-    hero.className = "hero";
-    $("#hero-state").textContent = "Sin datos";
+    hero.className = "hero bad";
+    $("#hero-state").textContent = "ESP32 no encontrado";
     $("#hero-text").textContent = lastStatus?.device.last_seen
-      ? `El torno no manda datos desde ${hace(lastStatus.device.last_seen)}. ¿Está encendido y con Wi-Fi?`
-      : "Todavía no ha llegado nada del ESP32. Enciéndelo o lanza el simulador.";
+      ? `No llegan datos del torno desde ${hace(lastStatus.device.last_seen)}. Comprueba que el ESP32 está encendido (USB o fuente) y conectado al Wi-Fi.`
+      : "Todavía no ha llegado nada del ESP32. Enciéndelo (USB o fuente) o lanza el simulador.";
     return;
   }
   const [cls, title, text] = STATES[state] ?? ["", state, ""];
@@ -184,12 +184,28 @@ function onTelemetry(t) {
   if (lastStatus) lastStatus.device.last_seen = t.ts;
   const op = $("#online-pill");
   op.className = "pill ok";
-  op.textContent = "torno en línea";
+  op.textContent = "ESP32 conectado";
   pushPoint(t);
+}
+
+// Qué módulos responden, para ver de un vistazo lo que falta por conectar
+let beamVisto = false;
+function renderModulos(t) {
+  const f = t?.sensor_flags || {};
+  if (t?.beam_blocked) beamVisto = true;
+  const filas = t ? [
+    ["ESP32 y Wi-Fi", "ok", t.rssi == null ? "conectado" : `conectado · ${t.rssi} dBm`],
+    ["Lector RFID (RC522)", f.rfid === false ? "bad" : "ok", f.rfid === false ? "no responde" : "detectado"],
+    ["Distancia (HC-SR04)", f.distance === false || t.distance_cm == null ? "bad" : "ok", f.distance === false || t.distance_cm == null ? "sin eco: revisar cableado" : "midiendo"],
+    ["Luz (BH1750)", f.light === false || t.lux == null ? "bad" : "ok", f.light === false || t.lux == null ? "no responde" : "midiendo"],
+    ["Sensor de paso (IR)", beamVisto ? "ok" : "warn", beamVisto ? "detectado" : "sin comprobar: pasa la mano por delante"],
+  ] : [["ESP32", "bad", "no encontrado"]];
+  $("#modulos").innerHTML = filas.map(([n, c, d]) => `<li class="${c}"><b>${esc(n)}</b><span>${esc(d)}</span></li>`).join("");
 }
 
 function renderTelemetry(t, online) {
   renderHero(t.state, online);
+  renderModulos(t);
   const flags = t.sensor_flags || {};
   const dist = t.distance_cm;
   $("#v-dist").textContent = dist == null ? "—" : Math.round(dist);
@@ -212,6 +228,20 @@ function renderTelemetry(t, online) {
   $("#queue").textContent = t.pending_events ?? "—";
 }
 
+// Sin conexión: nada de enseñar las últimas lecturas como si fueran actuales
+function renderOffline() {
+  renderHero(null, false);
+  renderModulos(null);
+  for (const id of ["#v-dist", "#v-lux", "#v-beam", "#v-rfid", "#a-gate", "#rssi", "#queue"]) {
+    $(id).textContent = "—";
+    $(id).style.color = "";
+  }
+  for (const id of ["#v-dist-foot", "#v-lux-foot", "#a-gate-foot"]) $(id).textContent = "sin conexión";
+  $("#v-rfid-foot").textContent = "sin conexión";
+  $("#a-bright").textContent = "brillo —";
+  for (const id of ["#a-green", "#a-red", "#a-guide", "#a-buzz"]) $(id).classList.remove("on");
+}
+
 // ---------------------------------------------------------------- gráficas
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
@@ -225,8 +255,8 @@ function initCharts() {
     data: {
       labels: [],
       datasets: [
-        { label: "Distancia (cm)", data: [], borderColor: "#0f766e", backgroundColor: "#0f766e", yAxisID: "y", tension: .25, pointRadius: 0, borderWidth: 2, spanGaps: true },
-        { label: "Luz (lux)", data: [], borderColor: "#d97706", backgroundColor: "#d97706", yAxisID: "y1", tension: .25, pointRadius: 0, borderWidth: 2, spanGaps: true },
+        { label: "Distancia (cm)", data: [], borderColor: css("--chart-a"), backgroundColor: css("--chart-a"), yAxisID: "y", tension: .25, pointRadius: 0, borderWidth: 2, spanGaps: true },
+        { label: "Luz (lux)", data: [], borderColor: css("--chart-b"), backgroundColor: css("--chart-b"), yAxisID: "y1", tension: .25, pointRadius: 0, borderWidth: 2, spanGaps: true },
         { label: "Haz cortado", data: [], borderColor: "#dc2626", backgroundColor: "rgba(220,38,38,.12)", yAxisID: "y2", stepped: true, fill: true, pointRadius: 0, borderWidth: 1 },
       ],
     },
@@ -244,8 +274,8 @@ function initCharts() {
   hourlyChart = new Chart($("#chart-hourly"), {
     type: "bar",
     data: { labels: [], datasets: [
-      { label: "Entradas", data: [], backgroundColor: "#16a34a", borderRadius: 4 },
-      { label: "Rechazos", data: [], backgroundColor: "#dc2626", borderRadius: 4 },
+      { label: "Entradas", data: [], backgroundColor: "#18794e", borderRadius: 2 },
+      { label: "Rechazos", data: [], backgroundColor: "#c42b2b", borderRadius: 2 },
     ] },
     options: { animation: false, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { position: "bottom" } } },
   });

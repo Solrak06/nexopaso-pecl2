@@ -141,6 +141,12 @@ void injectCard(const char *uid) {
   rfidSimulated = true;
 }
 
+// Los RC522 clónicos (sobre todo el "MINI") dejan de ver tarjetas nuevas tras una lectura aunque el chip
+// sigue contestando: se reinician tras cada lectura y cada RFID_HEALTH_MS si no ha habido ninguna.
+static void rfidReset() {
+  rfid.PCD_Init();
+}
+
 static bool rfidCheck() {
   byte v = rfid.PCD_ReadRegister(MFRC522::VersionReg);
   // 0x91/0x92 son los originales; los clones dan 0x88, 0x12, 0xB2… Solo 0x00/0xFF indican que no responde.
@@ -150,9 +156,10 @@ static bool rfidCheck() {
 static void updateRfidHealth(uint32_t now) {
   if (now - rfidLastHealth < RFID_HEALTH_MS) return;
   rfidLastHealth = now;
+  if (now - lastUidAt > RFID_HEALTH_MS) rfidReset();  // por si se ha quedado "sordo"
   rfidHealthy = rfidCheck();
   if (!rfidHealthy) {  // a veces el RC522 se cuelga: lo reiniciamos
-    rfid.PCD_Init();
+    rfidReset();
     rfidHealthy = rfidCheck();
   }
 }
@@ -169,7 +176,11 @@ bool readCard(char *uid, size_t len, uint32_t now) {
   rfidLastPoll = now;
   bool present = rfid.PICC_IsNewCardPresent();
   updateBeam(millis());  // esta llamada tarda ~25 ms sin tarjeta
-  if (!present || !rfid.PICC_ReadCardSerial()) return false;
+  if (!present) return false;
+  if (!rfid.PICC_ReadCardSerial()) {
+    Serial.println("[rfid] tarjeta detectada pero no se ha podido leer el UID");
+    return false;
+  }
 
   char buf[32];
   size_t p = 0;
@@ -178,6 +189,7 @@ bool readCard(char *uid, size_t len, uint32_t now) {
   }
   rfid.PICC_HaltA();
   rfid.PCD_StopCrypto1();
+  rfidReset();
 
   // Si se deja la tarjeta encima no se vuelve a validar cada 100 ms
   if (!strcmp(buf, lastUid) && now - lastUidAt < RFID_SAME_CARD_MS) {
@@ -194,7 +206,7 @@ bool readCard(char *uid, size_t len, uint32_t now) {
 void begin() {
   pinMode(PIN_US_TRIG, OUTPUT);
   pinMode(PIN_US_ECHO, INPUT);
-  pinMode(PIN_BEAM, INPUT_PULLUP);
+  pinMode(PIN_BEAM, INPUT);  // sin pull-up: el receptor lleva su propia resistencia de 100k a GND
   attachInterrupt(digitalPinToInterrupt(PIN_BEAM), onBeamEdge, CHANGE);
   beamRaw = beamStable = readBeamRaw();
 
@@ -202,7 +214,7 @@ void begin() {
   updateLight(millis());
 
   SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, PIN_RFID_SS);
-  rfid.PCD_Init();
+  rfidReset();
   delay(50);
   rfidHealthy = rfidCheck();
   Serial.printf("[sensores] RC522 %s, BH1750 %s, haz %s\n", rfidHealthy ? "OK" : "NO RESPONDE",

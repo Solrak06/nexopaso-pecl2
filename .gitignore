@@ -22,3 +22,14 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Vídeo tutorial: solo se suben los scripts y el guion
+video/renders/
+video/audio/
+video/capturas/
+video/escenas/
+video/salida/
+video/**/*.mp4
+video/**/*.wav
+video/**/*.png
+video/audio_voz_clonada/
