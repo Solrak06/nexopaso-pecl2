@@ -5,6 +5,8 @@ Prototipo de la PECL2 de Computación Ubicua (Universidad de Alcalá, curso 2026
 
 Equipo: Carlos Rodríguez Romero, Luka Luraschi, George Buta y David Docolina Jurju.
 
+> **¿Quieres ponerlo en marcha en tu PC?** Sigue [PASOS_PARA_PROBAR.md](PASOS_PARA_PROBAR.md): instalación, claves del `.env` y `secrets.h`, y comandos paso a paso.
+
 En la PECL1 diseñamos el sistema; aquí está todo el código para que funcione de verdad:
 
 ```
