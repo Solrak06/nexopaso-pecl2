@@ -1,8 +1,6 @@
 #include "sensors.h"
 #include <SPI.h>
-#include <Wire.h>
 #include <MFRC522.h>
-#include <BH1750.h>
 #include "pins.h"
 #include "settings.h"
 
@@ -49,46 +47,60 @@ static void updateUltrasonic(uint32_t now) {
 float distanceCm() { return usValue; }
 bool distanceOk() { return usNoEcho < US_FAULT_AFTER; }
 
-// ================================================================ BH1750
-static BH1750 light;
-static bool lightStarted = false;
-static uint8_t lightErrors = 0;
+// ================================================================ LDR (fotorresistencia)
+// Divisor 3,3 V -> LDR -> GPIO 36 -> 10 kΩ -> GND: con más luz baja la resistencia de la LDR y sube la tensión.
+// Día/noche: dos umbrales con histéresis + antirrebote (una sombra de alguien que pasa no cambia nada).
+// Lux: estimación con la curva típica de la LDR (R = R10 · (lux/10)^-γ). Vale para el brillo y la gráfica,
+// no es una medida calibrada.
+static float lightMvValue = NAN;
 static float luxValue = NAN;
-static uint32_t lightLast = 0, lightRetry = 0;
+static bool darkStable = false, darkRaw = false;
+static uint32_t darkRawSince = 0, lightLast = 0;
 
-static void updateLight(uint32_t now) {
-  if (!lightStarted) {
-    if (now - lightRetry > 10000 || lightRetry == 0) {  // reintento cada 10 s
-      lightRetry = now;
-      lightStarted = light.begin(BH1750::CONTINUOUS_HIGH_RES_MODE);
-      if (!lightStarted) lightErrors = LIGHT_FAULT_AFTER;
-    }
-    return;
-  }
-  if (now - lightLast < LIGHT_PERIOD_MS) return;
-  lightLast = now;
-  float l = light.readLightLevel();  // -1 / -2 si falla la lectura I2C
-  if (l < 0 || l > 65535) {
-    if (++lightErrors >= LIGHT_FAULT_AFTER) {
-      luxValue = NAN;
-      lightStarted = false;  // se intentará reiniciar
-    }
-    return;
-  }
-  lightErrors = 0;
-  luxValue = isnan(luxValue) ? l : LIGHT_EMA_ALPHA * l + (1 - LIGHT_EMA_ALPHA) * luxValue;
+static float readLightMv() {
+  uint32_t mv = 0;
+  for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(PIN_LIGHT);
+  return mv / 8.0f;
 }
 
+static float mvToLux(float mv) {
+  if (mv < 5) return 0;          // LDR casi abierta: oscuridad total (o desconectada)
+  if (mv > 3290) return 100000;  // LDR casi en corto: muchísima luz
+  float rLdr = LIGHT_DIVIDER_OHMS * (3300.0f - mv) / mv;
+  return 10.0f * powf(LDR_R10_OHMS / rLdr, 1.0f / LDR_GAMMA);
+}
+
+static void updateLight(uint32_t now) {
+  if (lightLast && now - lightLast < LIGHT_PERIOD_MS) return;
+  lightLast = now;
+  float mv = readLightMv();
+  lightMvValue = isnan(lightMvValue) ? mv : LIGHT_EMA_ALPHA * mv + (1 - LIGHT_EMA_ALPHA) * lightMvValue;
+  luxValue = mvToLux(lightMvValue);
+
+  bool r = darkRaw;
+  if (lightMvValue < LIGHT_DARK_BELOW_MV) r = true;
+  else if (lightMvValue > LIGHT_DAY_ABOVE_MV) r = false;
+  if (r != darkRaw) {
+    darkRaw = r;
+    darkRawSince = now;
+  }
+  if (darkRaw != darkStable && now - darkRawSince >= LIGHT_DEBOUNCE_MS) {
+    darkStable = darkRaw;
+    Serial.printf("[luz] %s (%.0f mV, ~%.0f lux)\n", darkStable ? "NOCHE / poca luz" : "día", lightMvValue, luxValue);
+  }
+}
+
+bool isDark() { return darkStable; }
+float lightMv() { return lightMvValue; }
 float lux() { return luxValue; }
-bool lightOk() { return lightErrors < LIGHT_FAULT_AFTER; }
+// Si la LDR se suelta la tensión cae a 0 y se interpreta como noche: la luz guía queda encendida (lado seguro)
+bool lightOk() { return true; }
 
 // ================================================================ Barrera IR
-static volatile uint32_t beamEdges = 0;
 static bool beamStable = false;
+static int beamAdcLast = -1;        // última lectura del ADC (diagnóstico)
 static bool beamRaw = false;
 static uint32_t beamRawSince = 0, beamStableSince = 0;
-
-static void IRAM_ATTR onBeamEdge() { beamEdges++; }  // cuenta flancos (diagnóstico)
 
 static int8_t beamForced = -1;      // simulación por consola
 static uint32_t beamForcedUntil = 0;
@@ -100,8 +112,14 @@ void forceBeam(int8_t v, uint32_t ms) {
 
 static bool readBeamRaw() {
   if (beamForced >= 0) return beamForced == 1;
-  int v = digitalRead(PIN_BEAM);
-  return BEAM_ACTIVE_LOW ? v == LOW : v == HIGH;
+  // El receptor tiene 1 MΩ a GND: fuente de alta impedancia y ruidosa. Promediamos 4 muestras.
+  int v = 0;
+  for (int i = 0; i < 4; i++) v += analogRead(PIN_BEAM);
+  v /= 4;
+  beamAdcLast = v;
+  if (v < BEAM_ADC_BLOCKED_BELOW) return true;   // cortado
+  if (v > BEAM_ADC_FREE_ABOVE) return false;     // libre
+  return beamRaw;                                // zona intermedia: mantiene el estado
 }
 
 static void updateBeam(uint32_t now) {
@@ -126,6 +144,7 @@ void pollBeam(uint32_t now) { updateBeam(now); }
 bool beamBlocked() { return beamStable; }
 uint32_t beamChangedAt() { return beamStableSince; }
 bool beamOk() { return true; }  // con un solo receptor no podemos distinguir "cortado" de "roto"
+int beamAdc() { return beamAdcLast; }
 
 // ================================================================ RC522
 static MFRC522 rfid(PIN_RFID_SS, PIN_RFID_RST);
@@ -206,19 +225,21 @@ bool readCard(char *uid, size_t len, uint32_t now) {
 void begin() {
   pinMode(PIN_US_TRIG, OUTPUT);
   pinMode(PIN_US_ECHO, INPUT);
-  pinMode(PIN_BEAM, INPUT);  // sin pull-up: el receptor lleva su propia resistencia de 100k a GND
-  attachInterrupt(digitalPinToInterrupt(PIN_BEAM), onBeamEdge, CHANGE);
+  pinMode(PIN_BEAM, INPUT);  // sin pull-up: el receptor lleva su propia resistencia de 1 MΩ a GND
+  analogSetPinAttenuation(PIN_BEAM, ADC_11db);  // rango completo 0-3,3 V
   beamRaw = beamStable = readBeamRaw();
 
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+  analogSetPinAttenuation(PIN_LIGHT, ADC_11db);  // rango completo 0-3,3 V
   updateLight(millis());
+  darkRaw = darkStable = lightMvValue < LIGHT_DARK_BELOW_MV;
+  darkRawSince = millis();
 
   SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI, PIN_RFID_SS);
   rfidReset();
   delay(50);
   rfidHealthy = rfidCheck();
-  Serial.printf("[sensores] RC522 %s, BH1750 %s, haz %s\n", rfidHealthy ? "OK" : "NO RESPONDE",
-                lightStarted ? "OK" : "NO RESPONDE", beamStable ? "CORTADO" : "libre");
+  Serial.printf("[sensores] RC522 %s, luz %s (%.0f mV), haz %s (ADC %d)\n", rfidHealthy ? "OK" : "NO RESPONDE",
+                darkStable ? "NOCHE" : "día", lightMvValue, beamStable ? "CORTADO" : "libre", beamAdcLast);
 }
 
 void update(uint32_t now) {

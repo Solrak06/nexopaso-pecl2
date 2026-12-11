@@ -205,11 +205,13 @@ static void handleCommand(const Command &c) {
   sendAck(a);
 }
 
-// ---------------------------------------------------------------- consola serie (pruebas sin hardware)
+// ---------------------------------------------------------------- consola serie (pruebas y calibración)
 //   t DE:AD:BE:EF   -> como si se acercara esa tarjeta
 //   p               -> alguien cruza (haz cortado 600 ms)
-//   b               -> haz cortado fijo / libre (alterna)
-//   s               -> estado
+//   b               -> haz cortado fijo / sensor real (alterna)
+//   s               -> estado (con la lectura cruda del haz y de la LDR)
+//   a               -> calibrar la barrera IR: 20 lecturas del ADC en 2 s
+//   l               -> calibrar la LDR: 20 lecturas en mV / lux aprox. en 2 s
 static void serialConsole() {
   static char line[48];
   static uint8_t len = 0;
@@ -234,12 +236,27 @@ static void serialConsole() {
       sensors::forceBeam(beamHeld ? 1 : -1);
       Serial.printf("[consola] haz %s\n", beamHeld ? "CORTADO fijo" : "real");
     } else if (!strcmp(line, "s")) {
-      Serial.printf("[consola] estado %s, modo %s, cfg v%u, red %s, cola %u, dist %.1f cm, luz %.1f lux, haz %s\n",
+      Serial.printf("[consola] estado %s, modo %s, cfg v%u, red %s, cola %u, dist %.1f cm, luz %s (%.0f mV, ~%.0f lux), haz %s (ADC %d)\n",
                     stateName(state), modeName(cfg.mode), (unsigned)cfgVersion, netOnline ? "OK" : "NO",
-                    (unsigned)outbox::count(), sensors::distanceCm(), sensors::lux(),
-                    sensors::beamBlocked() ? "cortado" : "libre");
+                    (unsigned)outbox::count(), sensors::distanceCm(), sensors::isDark() ? "NOCHE" : "día", sensors::lightMv(), sensors::lux(),
+                    sensors::beamBlocked() ? "cortado" : "libre", sensors::beamAdc());
+    } else if (!strcmp(line, "a")) {
+      // Calibración: 20 lecturas del haz en 2 s. Prueba con el haz libre y luego tapándolo.
+      for (int i = 0; i < 20; i++) {
+        sensors::pollBeam(millis());
+        Serial.printf("[consola] haz ADC %4d -> %s\n", sensors::beamAdc(), sensors::beamBlocked() ? "cortado" : "libre");
+        delay(100);
+      }
+    } else if (!strcmp(line, "l")) {
+      // Calibración de la LDR: 20 lecturas en 2 s. Prueba con luz normal y luego tapándola.
+      for (int i = 0; i < 20; i++) {
+        sensors::update(millis());
+        Serial.printf("[consola] luz %4.0f mV (~%.0f lux) -> %s\n", sensors::lightMv(), sensors::lux(),
+                      sensors::isDark() ? "NOCHE" : "día");
+        delay(100);
+      }
     } else {
-      Serial.println("[consola] órdenes: t <uid> | p | b | s");
+      Serial.println("[consola] órdenes: t <uid> | p | b | s | a | l");
     }
   }
 }
@@ -494,7 +511,8 @@ void loop() {
            (state == State::EMERGENCIA && blink) || (state == State::MANTENIMIENTO && actuators::gateOpen());
   bool r = state == State::RECHAZADO || state == State::BLOQUEADO ||
            ((state == State::SIN_RED || state == State::ERROR_SENSOR) && blink);
-  bool w = (state == State::REPOSO && someoneNear) || (state == State::VALIDANDO && blink) ||
+  // Luz guía: en reposo se enciende al acercarse alguien o, de noche, siempre (sin mirar la distancia)
+  bool w = (state == State::REPOSO && (someoneNear || sensors::isDark())) || (state == State::VALIDANDO && blink) ||
            (state == State::MANTENIMIENTO && (now / 1000) % 2);
   if (identifying && (int32_t)(identifyUntil - now) <= 0) identifying = false;
   if (identifying) g = r = w = blink;  // orden "identify": parpadeo de todo
