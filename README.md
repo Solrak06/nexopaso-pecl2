@@ -72,7 +72,7 @@ Las tarjetas reales del kit tienen otro UID. Acercadlas una vez al lector y apar
 
 El conexionado está en [`firmware/include/pins.h`](firmware/include/pins.h) y explicado en [`docs/montaje.md`](docs/montaje.md). **Ojo con el ECHO del HC-SR04 (5 V): necesita divisor de tensión.**
 
-Si falta algún componente, desde el monitor serie se puede simular: `t DE:AD:BE:EF` (tarjeta), `p` (alguien cruza), `b` (haz cortado fijo), `s` (estado).
+Si falta algún componente, desde el monitor serie se puede simular: `t DE:AD:BE:EF` (tarjeta), `p` (alguien cruza), `b` (haz cortado fijo), `s` (estado), `a` / `l` (calibrar el haz IR / la LDR).
 
 ¿Preferís Arduino IDE? Mirad [`docs/firmware.md`](docs/firmware.md#compilar-con-arduino-ide).
 
@@ -98,7 +98,8 @@ Todo llega en directo (Server-Sent Events), no hace falta recargar.
 | HTTPS obligatorio | HTTP en la red del aula por defecto; HTTPS opcional con Caddy (`--profile https`) | Meter el certificado raíz en el ESP32 complica la demo. El firmware ya soporta TLS con validación de certificado (`USE_TLS 1`), nunca `setInsecure()`. |
 | La web no mandaba órdenes | Cola de órdenes: el ESP32 pregunta cada 1 s y confirma cada una (ACK) | Mantenemos HTTP/JSON (en la PECL1 descartamos MQTT) y el enunciado pide órdenes de la web al ESP32 con respuesta verificable. |
 | Zumbador pasivo | Zumbador activo con transistor | Es el que hemos comprado. Los patrones se hacen con encendido/apagado. |
-| Barrera IR break-beam | Cualquier sensor digital activo a nivel bajo (break-beam, módulo IR de obstáculos FC-51 o un pulsador) | No encontramos la barrera a buen precio. El firmware no cambia. |
+| Barrera IR break-beam | Barrera hecha con un LED IR y un fotodiodo con 1 MΩ, leída en analógico (GPIO 35) con dos umbrales | No encontramos la barrera a buen precio. Leerla con el ADC permite calibrar los umbrales al montaje. |
+| Sensor de luz BH1750 (I²C) | LDR con divisor de 10 kΩ, leída en analógico (GPIO 36); lux aproximados | El BH1750 no respondía por I²C. La LDR basta para ajustar el brillo y decidir si es de noche (luz guía siempre encendida). |
 | BLE para la app | BLE se mantiene; la web lo detecta con Web Bluetooth | Igual que antes: solo informa de la estación, nunca autoriza. |
 
 ---

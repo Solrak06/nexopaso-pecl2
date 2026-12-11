@@ -23,7 +23,7 @@ Uso:
     a                  alguien se acerca (la distancia baja a 15 cm unos segundos)
     p                  alguien cruza (corta el haz IR medio segundo)
     bloquear           alguien se queda en medio del paso (haz cortado 12 s)
-    luz 30             cambia la luz ambiente (lux)
+    luz 30             cambia la luz ambiente (lux). Por debajo de ~18 lux es de noche: luz guía encendida
     red off / red on   simula que se cae / vuelve el Wi-Fi
     demo               lanza una ronda de escenarios
     estado             muestra el estado interno
@@ -39,6 +39,10 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+
+DARK_BELOW_LUX = 18      # como LIGHT_DARK_BELOW_MV (2000 mV) del firmware
+DAY_ABOVE_LUX = 33       # como LIGHT_DAY_ABOVE_MV (2300 mV)
+LIGHT_DEBOUNCE_S = 2.0   # como LIGHT_DEBOUNCE_MS
 
 FW_VERSION = "sim-1.0"
 
@@ -96,6 +100,9 @@ class Torno:
         # "Sensores"
         self.distance_cm = 120.0
         self.lux = 300.0
+        self.dark = False        # día/noche, como la LDR del firmware (histéresis + antirrebote de 2 s)
+        self.dark_raw = False
+        self.dark_raw_since = 0.0
         self.beam_blocked = False
         self.rfid_ok = True
         # "Actuadores"
@@ -312,6 +319,15 @@ class Torno:
             f = min(max((self.lux - lo) / max(hi - lo, 1), 0), 1)
             self.brightness = round(cfg["brightness_min"] + f * (cfg["brightness_max"] - cfg["brightness_min"]))
 
+            # Día/noche: mismos umbrales que el firmware (2000 / 2300 mV en la LDR ≈ 18 / 33 lux)
+            raw = self.dark_raw
+            if self.lux < DARK_BELOW_LUX: raw = True
+            elif self.lux > DAY_ABOVE_LUX: raw = False
+            if raw != self.dark_raw:
+                self.dark_raw, self.dark_raw_since = raw, now
+            if self.dark_raw != self.dark and now - self.dark_raw_since >= LIGHT_DEBOUNCE_S:
+                self.dark = self.dark_raw
+
             # Seguimiento del haz
             if self.beam_blocked and self.beam_since is None:
                 self.beam_since = now
@@ -396,7 +412,8 @@ class Torno:
             st = self.state
             self.led_green = st in ("AUTORIZADO", "PASANDO") or (st == "EMERGENCIA" and blink)
             self.led_red = st in ("RECHAZADO", "BLOQUEADO") or (st == "SIN_RED" and blink)
-            self.led_guide = st == "REPOSO" and self.someone_near
+            # Luz guía: en reposo, si alguien se acerca o, de noche, siempre (sin mirar la distancia)
+            self.led_guide = st == "REPOSO" and (self.someone_near or self.dark)
             if now < self.identify_until:
                 self.led_green = self.led_red = self.led_guide = blink
 
@@ -483,10 +500,10 @@ def demo_round(t: Torno, pause=3.0):
     say("6. Alguien se cuela sin validar")
     t.cross(); time.sleep(pause)
 
-    say("7. Anochece: baja la luz y baja el brillo")
-    for lux in (300, 150, 60, 20):
+    say("7. Anochece: baja la luz, baja el brillo y la luz guía se queda encendida sin nadie cerca")
+    for lux in (300, 150, 60, 10):
         t.lux = lux; time.sleep(1)
-    time.sleep(2)
+    time.sleep(4)
     t.lux = 300
 
 
@@ -544,7 +561,7 @@ def main():
             threading.Thread(target=demo_round, args=(t,), daemon=True).start()
         elif cmd == "estado":
             print(json.dumps({"estado": t.state, "modo": t.config["mode"], "cola": len(t.outbox),
-                              "barrera_abierta": t.gate_open, "distancia": t.distance_cm, "lux": t.lux}, indent=2))
+                              "barrera_abierta": t.gate_open, "distancia": t.distance_cm, "lux": t.lux, "noche": t.dark}, indent=2))
         else:
             print(__doc__.split("Órdenes en modo interactivo")[1])
     stop.set()

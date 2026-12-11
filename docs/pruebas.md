@@ -42,7 +42,7 @@ Marcad cada una cuando funcione y apuntad lo que mida. Para las fotos de la memo
 | T04 | Valida y no pasa | Validar 10 veces sin cruzar | 10 "validó y no pasó", 0 entradas | |
 | T05 | Colarse | Cortar el haz sin validar | Incidencia "Alguien cruzó sin validar" + pitido de error | |
 | T06 | Proximidad | Acercar la mano por debajo de 25 cm y alejarla | LED blanco se enciende y se apaga, sin parpadeos en el límite | |
-| T07 | Luz | Tapar el BH1750 / iluminarlo con la linterna del móvil | El brillo de los LEDs baja / sube (se ve en la web) | |
+| T07 | Luz | Tapar la LDR / iluminarla con la linterna del móvil | El brillo de los LEDs baja / sube (se ve en la web). Tapada, a los ~2 s la luz guía se enciende **aunque no haya nadie cerca**; destapada, se apaga a los ~2 s | |
 | T08 | Sin red antes | Apagar el router o el servidor y acercar una tarjeta | No abre, LED rojo parpadeando, estado `SIN_RED` | |
 | T09 | Sin red después | Validar, desconectar el servidor, cruzar, reconectar | La entrada aparece en la web al volver, marcada "desde la cola local" | |
 | T10 | Reinicio | Desenchufar el ESP32 con eventos en cola y volver a enchufar | Los eventos llegan igual | |

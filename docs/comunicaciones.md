@@ -5,8 +5,8 @@
 ```
  Tarjeta ──RFID 13,56 MHz──▶ RC522 ──SPI──▶ ┐
  HC-SR04 ──TRIG/ECHO────────────────────▶   │
- BH1750 ──I²C───────────────────────────▶   ├─ ESP32 ──Wi-Fi 2,4 GHz + HTTP/JSON──▶ Servidor (Docker) ◀──HTTP + SSE── Navegador
- Barrera IR ──GPIO──────────────────────▶   │    │                                       │
+ LDR ──ADC─────────────────────────────▶   ├─ ESP32 ──Wi-Fi 2,4 GHz + HTTP/JSON──▶ Servidor (Docker) ◀──HTTP + SSE── Navegador
+ Barrera IR ──ADC───────────────────────▶   │    │                                       │
  Servo / LEDs / zumbador ◀──PWM/GPIO────    ┘    └──BLE (anuncio "NXP:<estación>")──▶ móvil/portátil (Web Bluetooth)
                                                                                          └── SQLite (volumen persistente)
 ```

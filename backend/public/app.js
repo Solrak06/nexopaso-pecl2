@@ -197,7 +197,7 @@ function renderModulos(t) {
     ["ESP32 y Wi-Fi", "ok", t.rssi == null ? "conectado" : `conectado · ${t.rssi} dBm`],
     ["Lector RFID (RC522)", f.rfid === false ? "bad" : "ok", f.rfid === false ? "no responde" : "detectado"],
     ["Distancia (HC-SR04)", f.distance === false || t.distance_cm == null ? "bad" : "ok", f.distance === false || t.distance_cm == null ? "sin eco: revisar cableado" : "midiendo"],
-    ["Luz (BH1750)", f.light === false || t.lux == null ? "bad" : "ok", f.light === false || t.lux == null ? "no responde" : "midiendo"],
+    ["Luz (LDR)", f.light === false || t.lux == null ? "bad" : "ok", f.light === false || t.lux == null ? "no responde" : "midiendo"],
     ["Sensor de paso (IR)", beamVisto ? "ok" : "warn", beamVisto ? "detectado" : "sin comprobar: pasa la mano por delante"],
   ] : [["ESP32", "bad", "no encontrado"]];
   $("#modulos").innerHTML = filas.map(([n, c, d]) => `<li class="${c}"><b>${esc(n)}</b><span>${esc(d)}</span></li>`).join("");

@@ -10,12 +10,19 @@
 #define US_MEDIAN_N           5      // mediana de las últimas 5 lecturas para quitar picos
 #define US_FAULT_AFTER        170    // ≈10 s seguidos sin eco -> marcamos el sensor como dudoso
 
-#define LIGHT_PERIOD_MS       500    // BH1750: 2 lecturas por segundo
+#define LIGHT_PERIOD_MS       200    // LDR: 5 lecturas por segundo (8 muestras promediadas cada una)
 #define LIGHT_EMA_ALPHA       0.3f   // filtro de media móvil exponencial
-#define LIGHT_FAULT_AFTER     5      // 5 errores seguidos -> sensor en fallo, brillo por defecto
-#define LIGHT_DEFAULT_BRIGHT  70     // % de brillo si no hay sensor de luz
+#define LIGHT_DEBOUNCE_MS     2000   // día/noche tiene que mantenerse 2 s (filtra sombras de quien pasa)
+#define LIGHT_DARK_BELOW_MV   2000   // por debajo = noche / poca luz (medido: tapada ≈ 1600 mV, ~10 lux)
+#define LIGHT_DAY_ABOVE_MV    2300   // por encima = día (medido: sala ≈ 2670 mV, ~80 lux)
+#define LIGHT_DIVIDER_OHMS    10000  // resistencia fija del divisor (entre GPIO 36 y GND)
+#define LDR_R10_OHMS          10000  // resistencia típica de la LDR a 10 lux (GL5528: 8-20 kΩ)
+#define LDR_GAMMA             0.7f   // pendiente de la LDR (lux aproximados, no es un luxómetro)
+#define LIGHT_DEFAULT_BRIGHT  70     // % de brillo mientras no hay lectura de luz (arranque)
 
 #define BEAM_DEBOUNCE_MS      50     // el haz tiene que estar estable 50 ms para cambiar de estado
+#define BEAM_ADC_BLOCKED_BELOW 600   // por debajo = haz cortado (medido con 1 MΩ: cortado ≈ 0)
+#define BEAM_ADC_FREE_ABOVE   1200   // por encima = haz libre (medido con 1 MΩ: libre ≈ 2000); entre medias mantiene
 
 #define RFID_POLL_MS          100    // se mira si hay tarjeta 10 veces por segundo
 #define RFID_SAME_CARD_MS     2500   // la misma tarjeta no se vuelve a validar hasta pasados 2,5 s

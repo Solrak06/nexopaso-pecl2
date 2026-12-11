@@ -62,7 +62,7 @@
       <h2>Sensores</h2>
       <div class="grid4">
         <div class="tile"><span class="t-label">Distancia (HC-SR04)</span><span class="t-value"><b id="v-dist">—</b> cm</span><span class="t-foot" id="v-dist-foot">—</span></div>
-        <div class="tile"><span class="t-label">Luz ambiente (BH1750)</span><span class="t-value"><b id="v-lux">—</b> lux</span><span class="t-foot" id="v-lux-foot">—</span></div>
+        <div class="tile"><span class="t-label">Luz ambiente (LDR)</span><span class="t-value"><b id="v-lux">—</b> lux aprox.</span><span class="t-foot" id="v-lux-foot">—</span></div>
         <div class="tile"><span class="t-label">Barrera IR de paso</span><span class="t-value"><b id="v-beam">—</b></span><span class="t-foot">detecta si alguien cruza</span></div>
         <div class="tile"><span class="t-label">Lector RFID (RC522)</span><span class="t-value"><b id="v-rfid">—</b></span><span class="t-foot" id="v-rfid-foot">estado del lector</span></div>
       </div>
@@ -192,7 +192,7 @@
         </div>
 
         <ol class="linea" aria-label="Recorrido de los datos">
-          <li><b>Sensores</b><small>RC522 · HC-SR04 · BH1750 · IR</small></li>
+          <li><b>Sensores</b><small>RC522 · HC-SR04 · LDR · IR</small></li>
           <li><b>ESP32</b><small>decide y actúa</small></li>
           <li><b>Servidor</b><small>Docker · SQLite</small></li>
           <li><b>Web</b><small>esta página</small></li>
